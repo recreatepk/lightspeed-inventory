@@ -54,6 +54,14 @@
                     Inventory
                 </x-nav-link>
 
+                <x-nav-link href="{{ route('forecast.index') }}" :active="request()->routeIs('forecast.*')">
+                    Forecast
+                </x-nav-link>
+                
+                <x-nav-link href="{{ route('po.index') }}" :active="request()->routeIs('po.*')">
+                    Purchase Orders
+                </x-nav-link>
+
                 <x-nav-link href="{{ route('branches.index') }}" :active="request()->routeIs('branches.*')">
                     Branches
                 </x-nav-link>

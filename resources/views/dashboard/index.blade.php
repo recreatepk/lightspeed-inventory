@@ -14,6 +14,8 @@
     </div>
 </div>
 
+
+
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <x-kpi-card label="Total Products" :value="$kpis['total_products']" hint="All branches" />
     <x-kpi-card label="Total Stock Units" :value="$kpis['total_stock']" hint="Sum across branches" />
@@ -87,6 +89,18 @@
         </table>
     </div>
 </div>
+
+<div class="mb-6 mt-6">
+    @include('partials.inventory-grid', [
+        'title' => 'Inventory Grid (Stock In Hand)',
+        'subtitle' => 'Excel-style view directly on dashboard (dummy data).',
+        'gridBranches' => $gridBranches,
+        'gridProducts' => $gridProducts,
+        'branchTotals' => $branchTotals,
+        'grandTotal' => $grandTotal,
+    ])
+</div>
+
 @endsection
 
 @section('scripts')

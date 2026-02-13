@@ -2,33 +2,109 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Support\DemoData\InventoryDemo;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        // Dummy KPIs
+        // Single source of truth for demo: same data as Inventory page
+        $items = InventoryDemo::items();     // Collection of product+branch rows
+        $branches = InventoryDemo::branches(); // [{id,name}, ...]
+
+        // Group rows by product (SKU)
+        $bySku = $items->groupBy('sku');
+
+        // KPIs (Stock In Hand only)
         $kpis = [
-            'total_products' => 1240,
-            'total_stock'    => 58210,
-            'low_stock'      => 37,
-            'out_of_stock'   => 9,
+            // unique products
+            'total_products' => $bySku->count(),
+
+            // sum of on-hand stock across all branches
+            'total_stock' => (int) $items->sum('stock'),
+
+            // count unique products that are low in ANY branch
+            'low_stock' => (int) $bySku->filter(function ($rows) {
+                return $rows->contains(fn ($r) => $r['stock'] > 0 && $r['stock'] <= $r['reorder']);
+            })->count(),
+
+            // count unique products that are OUT in ALL branches
+            'out_of_stock' => (int) $bySku->filter(function ($rows) {
+                return $rows->every(fn ($r) => $r['stock'] <= 0);
+            })->count(),
         ];
 
-        // Dummy chart: stock by branch
+        // Chart: Stock by Branch (sum stock in hand per branch)
         $branchChart = [
-            'labels' => ['Main Outlet', 'Branch - Gulberg', 'Branch - DHA', 'Branch - Saddar'],
-            'values' => [21000, 14500, 13200, 9510],
+            'labels' => collect($branches)->pluck('name')->values()->all(),
+            'values' => collect($branches)->map(function ($b) use ($items) {
+                return (int) $items->where('branch_id', (string) $b['id'])->sum('stock');
+            })->values()->all(),
         ];
 
-        // Dummy low stock table
-        $lowStockItems = [
-            ['sku' => 'SKU-10021', 'product' => 'USB-C Cable 1m', 'branch' => 'Main Outlet', 'stock' => 3, 'reorder' => 10],
-            ['sku' => 'SKU-30110', 'product' => 'Wireless Mouse',  'branch' => 'Branch - DHA', 'stock' => 2, 'reorder' => 8],
-            ['sku' => 'SKU-55102', 'product' => 'Thermal Paper Roll', 'branch' => 'Branch - Gulberg', 'stock' => 5, 'reorder' => 20],
-        ];
+        // Low Stock Items (top 5 rows where stock <= reorder, stock > 0)
+        $lowStockItems = $items
+            ->filter(fn ($r) => $r['stock'] > 0 && $r['stock'] <= $r['reorder'])
+            ->sortBy('stock')
+            ->take(5)
+            ->map(fn ($r) => [
+                'sku' => $r['sku'],
+                'product' => $r['name'],
+                'branch' => $r['branch'],
+                'stock' => (int) $r['stock'],
+                'reorder' => (int) $r['reorder'],
+            ])
+            ->values()
+            ->all();
 
-        return view('dashboard.index', compact('kpis', 'branchChart', 'lowStockItems'));
+        // -----------------------------
+        // Excel-like Grid data (same structure as Inventory page)
+        // -----------------------------
+        $gridProducts = $items
+            ->groupBy(fn ($r) => $r['sku'])
+            ->map(function ($rows, $sku) use ($branches) {
+                $first = $rows->first();
+
+                $stockByBranch = [];
+                foreach ($branches as $b) {
+                    $bid = (string) $b['id'];
+                    $match = $rows->firstWhere('branch_id', $bid);
+                    $stockByBranch[$bid] = (int) ($match['stock'] ?? 0);
+                }
+
+                return [
+                    'id' => $first['id'],
+                    'name' => $first['name'],
+                    'sku' => $sku,
+                    'category' => $first['category'],
+                    'reorder' => (int) $first['reorder'],
+                    'price' => (int) $first['price'],
+                    'stock_by_branch' => $stockByBranch,
+                    'total' => array_sum($stockByBranch),
+                ];
+            })
+            ->values();
+
+        $branchTotals = [];
+        foreach ($branches as $b) {
+            $bid = (string) $b['id'];
+            $branchTotals[$bid] = (int) $gridProducts->sum(fn ($p) => $p['stock_by_branch'][$bid] ?? 0);
+        }
+
+        $grandTotal = (int) array_sum($branchTotals);
+
+        $gridBranches = $branches;
+
+
+        return view('dashboard.index', compact(
+            'kpis',
+            'branchChart',
+            'lowStockItems',
+            'gridBranches',
+            'gridProducts',
+            'branchTotals',
+            'grandTotal'
+        ));
+
     }
 }

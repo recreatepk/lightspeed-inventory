@@ -37,6 +37,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    //Forecast Module
+    Route::get('/forecast', [\App\Http\Controllers\ForecastController::class, 'index'])->name('forecast.index');
+
+    // Purchase Orders
+    Route::get('/purchase-orders', [\App\Http\Controllers\PurchaseOrderController::class, 'index'])->name('po.index');
+    Route::get('/purchase-orders/create', [\App\Http\Controllers\PurchaseOrderController::class, 'create'])->name('po.create');
+    Route::post('/purchase-orders', [\App\Http\Controllers\PurchaseOrderController::class, 'store'])->name('po.store');
+    Route::get('/purchase-orders/{po}', [\App\Http\Controllers\PurchaseOrderController::class, 'show'])->name('po.show');
+    Route::post('/purchase-orders/{po}/delete', [\App\Http\Controllers\PurchaseOrderController::class, 'delete'])->name('po.delete');
+    Route::post('/purchase-orders/{po}/remove-item', [\App\Http\Controllers\PurchaseOrderController::class, 'removeItem'])->name('po.removeItem');
+
+    // Inventory Adjust Stock (inline form in inventory grid)
+    Route::post('/inventory/adjust-stock', [InventoryController::class, 'adjustStock'])->name('inventory.adjustStock');
+
+    // Inventory Transfer Stock (inline form in inventory grid)
+    Route::post('/inventory/transfer', [InventoryController::class, 'transferStock'])->name('inventory.transfer');
+
 });
 
 require __DIR__ . '/auth.php';
